@@ -73,6 +73,18 @@ async function loadTransactions(){
             const descriptionCell=document.createElement("td");
             descriptionCell.textContent=transaction.description;
             row.appendChild(descriptionCell);
+            const actionCell=document.createElement("td");
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.addEventListener("click",()=>{
+                const isConfirmed=confirm("Are you sure you want to delete this transaction?");
+                if(!isConfirmed){
+                    return;
+                }
+                deleteTransaction(transaction._id);
+            });
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
             tableBody.appendChild(row);
         }
     }
@@ -81,5 +93,25 @@ async function loadTransactions(){
         alert("Failed to load transactions. Please try again.");
     }
     
+}
+
+async function deleteTransaction(id) {
+    try{
+        const response=await fetch(`/api/transactions/${id}`,{
+            method:"DELETE"
+        });
+        const data=await response.json();
+        console.log(data);
+        if(response.ok && data.success){
+            await loadTransactions();
+        }
+        else{
+            alert(data.message);
+        }
+    }
+    catch(error){
+        console.error(error);
+        alert("Failed to delete transaction. Please try again.");
+    }
 }
 loadTransactions();

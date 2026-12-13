@@ -133,4 +133,39 @@ app.get("/api/transactions",async(req,res)=>{
     
 });
 
+app.delete("/api/transactions/:id",async (req,res)=>{
+    const id=req.params.id;
+    if(!mongoose.isObjectIdOrHexString(id)){
+        return res.status(400).json({
+            success:false,
+            message:"Invalid Transaction ID"
+        });
+    }
+    try{
+        const deletedTransaction=await Transaction.findByIdAndDelete(id);
+        if(!deletedTransaction){
+            res.status(404).json({
+                success:false,
+                message:"No Transaction found"
+            });
+            return;
+        }
+        console.log(deletedTransaction);
+        res.status(200).json({
+            success:true,
+            message:"Transaction deleted successfully",
+            data:deletedTransaction
+        });
+        return;
+    }
+    catch(error){
+        console.error(error);
+        return res.status(500).json({
+            success:false,
+            message:"Failed to delete transactions"
+        });
+    }
+
+});
+
 connectDB();
