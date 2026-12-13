@@ -30,74 +30,87 @@ app.get("/api/health",(req,res)=>{
 const allowedTypes=["income","expense"];
 const allowedCategories = ["food","travel","shopping","education","bills","salary","others"];
 
-app.post("/api/transactions",async(req,res)=>{
-    const transaction=req.body;
-    
+function validateTransaction(transaction){
     if (!transaction || Array.isArray(transaction) || typeof transaction!=="object") {
-        return res.status(400).json({
+        return {
             success: false,
             message: "Invalid request body"
-        });
+        };
     }
+
     const {title, amount, type, category, date, description} = transaction;
-    
     if(!Number.isFinite(amount) || amount<=0){
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid amount"
-        });
+        };
     }
     const amountInPaise = Math.round(amount * 100);
     if(amountInPaise/100 !==amount || amountInPaise>Number.MAX_SAFE_INTEGER){
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid Amount"
-        });
+        };
     }
 
     if(typeof title!=="string" || title.trim().length===0 || title.trim().length>100){
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid title"
-        });
+        };
     }
-
     if(!allowedTypes.includes(type) || !allowedCategories.includes(category)){
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid Type or Category"
-        });
+        };
     }
-
+    
     if(typeof date!=="string" || date.trim().length===0 || Number.isNaN(new Date(date).getTime())){
-        return res.status(400).json({
+        return{
             success:false,
             message:"Invalid Date"
-        });
+        };
     }
     const parsedDate = new Date(date);
     if(parsedDate.toISOString().split("T")[0]!==date){
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid Date"
-        });
+        };
     }
 
     if (description!==undefined && (typeof description!=="string" || description.length>500)) {
-        return res.status(400).json({
+        return {
             success:false,
             message:"Invalid Description"
-        });
+        };
     }
-    try{
-        const savedTransaction = await Transaction.create({
-            title,
+    return{
+        success: true,
+        data: {
+            title:title.trim(),
             amount:amountInPaise,
             type,
             category,
             date:parsedDate,
-            description
-        });
+            description:description ??""
+        }
+    };
+}
+
+app.post("/api/transactions",async(req,res)=>{
+    const transaction=req.body;
+    const validation = validateTransaction(transaction);
+    if(!validation.success){
+        return res.status(400).json({
+            success:false,
+            message:validation.message
+        })
+    };
+    
+    try{
+        const savedTransaction = await Transaction.create(validation.data);
         
         res.status(201).json({
             success:true,
@@ -166,6 +179,46 @@ app.delete("/api/transactions/:id",async (req,res)=>{
         });
     }
 
+});
+
+app.put("/api/transactions/:id",async(req,res)=>{
+    const id=req.params.id;
+    const transaction=req.body;
+    if(!mongoose.isObjectIdOrHexString(id)){
+        return res.status(400).json({
+            success:false,
+            message:"Invalid Transaction ID"
+        });
+    }
+    const validation=validateTransaction(transaction);
+    if(!validation.success){
+        return res.status(400).json({
+            success:false,
+            message:validation.message
+        })
+    };
+    try{
+        const updatedTransaction=await Transaction.findByIdAndUpdate(id,validation.data,{ new: true, runValidators: true });
+        if(!updatedTransaction){
+            return res.status(404).json({
+                success:false,
+                message:"Transaction not found"
+            });
+        }
+        return res.status(200).json({
+            success:true,
+            message:"Transaction Updated Successfully",
+            data:updatedTransaction
+        });
+
+    }
+    catch(error){
+        console.error(error);
+        return res.status(500).json({
+            success:false,
+            message:"Failed to Update Transaction"
+        });
+    }
 });
 
 connectDB();
