@@ -1,4 +1,5 @@
 const form=document.getElementById("transaction-form");
+let editingId=null;
 form.addEventListener("submit",async(event)=>{
     event.preventDefault();
     const title=document.getElementById("title").value;
@@ -15,9 +16,15 @@ form.addEventListener("submit",async(event)=>{
         date,
         description
     };
+    let url="/api/transactions";
+    let method="POST";
+    if(editingId!==null){
+        url=`/api/transactions/${editingId}`;
+        method="PUT";
+    }
     try{   
-        const response= await fetch("/api/transactions",{
-            method:"POST",
+        const response= await fetch(url,{
+            method:method,
             headers: {
             "Content-Type": "application/json"
         },
@@ -26,8 +33,8 @@ form.addEventListener("submit",async(event)=>{
         const data= await response.json();
         console.log(data);
         if(response.ok && data.success) {
-            loadTransactions();
-            form.reset();
+            resetForm();
+            await loadTransactions();
         }
         else{
             alert(data.message);
@@ -74,6 +81,12 @@ async function loadTransactions(){
             descriptionCell.textContent=transaction.description;
             row.appendChild(descriptionCell);
             const actionCell=document.createElement("td");
+            const editButton=document.createElement("button");
+            editButton.textContent="Edit";
+            editButton.addEventListener("click",()=>{
+                editTransaction(transaction);
+            });
+            actionCell.appendChild(editButton);
             const deleteButton = document.createElement("button");
             deleteButton.textContent = "Delete";
             deleteButton.addEventListener("click",()=>{
@@ -94,6 +107,10 @@ async function loadTransactions(){
     }
     
 }
+const cancelBtn=document.getElementById("cancel-btn");
+cancelBtn.addEventListener("click",()=>{
+    resetForm();
+});
 
 async function deleteTransaction(id) {
     try{
@@ -103,6 +120,7 @@ async function deleteTransaction(id) {
         const data=await response.json();
         console.log(data);
         if(response.ok && data.success){
+            if(editingId===id) resetForm();
             await loadTransactions();
         }
         else{
@@ -113,5 +131,26 @@ async function deleteTransaction(id) {
         console.error(error);
         alert("Failed to delete transaction. Please try again.");
     }
+}
+function editTransaction(transaction){
+    editingId=transaction._id;
+    document.getElementById("submit-btn").textContent="Update Transaction";
+    document.getElementById("title").value = transaction.title;
+    document.getElementById("amount").value= transaction.amount/100;
+    document.getElementById("type").value = transaction.type;
+    document.getElementById("category").value = transaction.category;
+    document.getElementById("date").value = new Date(transaction.date).toISOString().split("T")[0];
+    document.getElementById("description").value = transaction.description;
+    console.log(editingId);
+    const cancelBtn=document.getElementById("cancel-btn");
+    cancelBtn.hidden=false;
+}
+
+function resetForm(){
+    form.reset();
+    editingId=null;
+    document.getElementById("submit-btn").textContent="Add Transaction";
+    const cancelBtn=document.getElementById("cancel-btn");
+    cancelBtn.hidden=true;
 }
 loadTransactions();
