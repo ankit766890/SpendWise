@@ -1,6 +1,8 @@
 const express=require("express");
 const mongoose=require("mongoose");
 const Transaction=require("./models/Transaction.js");
+const bcrypt=require("bcrypt");
+const User=require("./models/User.js");
 const app=express();
 const port=5000;
 
@@ -217,6 +219,88 @@ app.put("/api/transactions/:id",async(req,res)=>{
         return res.status(500).json({
             success:false,
             message:"Failed to Update Transaction"
+        });
+    }
+});
+
+function validateRegistration(body){
+    if (!body || Array.isArray(body) || typeof body!=="object") {
+        return {
+            success: false,
+            message: "Invalid request body"
+        };
+    }
+    const {name,email,password}=body;
+    const emailRagex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if(typeof name!=="string" || name.trim().length<2 || name.trim().length>50){
+        return {
+            success:false,
+            message:"Invalid Name"
+        };
+    }
+    if(typeof email!=="string" || !emailRagex.test(email.trim()) || email.trim().length>254){
+        return {
+            success:false,
+            message:"Invalid Email"
+        };
+    }
+    if(typeof password!=="string" || password.length<8 || Buffer.byteLength(password, "utf8")>72){
+        return {
+            success:false,
+            message:"Invalid Password"
+        };
+    }
+    return null;
+}
+
+app.post("/api/auth/register",async(req,res)=>{
+    try{
+        const validationError=validateRegistration(req.body);
+        if(validationError){
+            return res.status(400).json({
+                success:false,
+                message:validationError.message
+            });
+        }
+        const {name,email,password}=req.body;
+        const normalizedName=name.trim();
+        const normalizedEmail=email.trim().toLowerCase();
+        const existingUser= await User.findOne({email:normalizedEmail});
+        if(existingUser){
+            return res.status(409).json({
+                success:false,
+                message:"Email already registered"
+            });
+        }
+        const passwordHash= await bcrypt.hash(password,12);
+        const newUser= await User.create({
+            name:normalizedName,
+            email:normalizedEmail,
+            passwordHash
+        });
+        return res.status(201).json({
+            success:true,
+            message:"User created successfully",
+            data: {
+                id: newUser._id,
+                name: newUser.name,
+                email: newUser.email
+            }
+        });
+
+    }
+    catch(error){
+        if(error.code===11000){
+            return res.status(409).json({
+                success:false,
+                message:"Email already registered",
+            });
+        }
+        console.error("Registration failed:", error.name, error.code);
+        console.error("Registration failed:", error.message);
+        return res.status(500).json({
+            success:false,
+            message:"Registration failed",
         });
     }
 });
