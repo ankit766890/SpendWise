@@ -253,6 +253,33 @@ function validateRegistration(body){
     return null;
 }
 
+function validateLogin(body) {
+    if (!body || Array.isArray(body) || typeof body!=="object") {
+        return {
+            success: false,
+            message: "Invalid request body"
+        };
+    }
+
+    const {email,password}=body;
+    const emailRagex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if(typeof email!=="string" || email.trim().length>254 || !emailRagex.test(email.trim())){
+        return {
+            success:false,
+            message:"Invalid email"
+        }
+    }
+
+    if(typeof password!=="string" || password.length===0 || Buffer.byteLength(password, "utf8")>72){
+        return {
+            success:false,
+            message:"Invalid password"
+        }
+    }
+
+    return null;
+}
+
 app.post("/api/auth/register",async(req,res)=>{
     try{
         const validationError=validateRegistration(req.body);
@@ -303,6 +330,57 @@ app.post("/api/auth/register",async(req,res)=>{
             message:"Registration failed",
         });
     }
+});
+
+app.post("/api/auth/login",async(req,res)=>{
+    try{
+        const validationError=validateLogin(req.body);
+        if(validationError){
+            return res.status(400).json({
+                success:false,
+                message:validationError.message
+            });
+        }
+        const {email,password}=req.body;
+        const normalizedEmail=email.trim().toLowerCase();
+        const user = await User.findOne({
+            email: normalizedEmail
+        }).select("+passwordHash");
+
+        if(!user){
+            return res.status(401).json({
+                success: false,
+                message: "Invalid Email or Password"
+            });
+        }
+        const isPasswordValid = await bcrypt.compare(
+            password,
+            user.passwordHash
+        );
+        if(!isPasswordValid){
+            return res.status(401).json({
+                success:false,
+                message:"Invalid Email or Password"
+            })
+        }
+        return res.status(200).json({
+            success:true,
+            message:"Login Successfull",
+            data:{
+                id:user._id,
+                name:user.name,
+                email:user.email
+            }
+        });
+    }
+    catch(error){
+        console.log("Login failed :",error.name, error.code);
+        return res.status(500).json({
+            success:false,
+            message:"Login Failed"
+        });
+    }
+
 });
 
 connectDB();
