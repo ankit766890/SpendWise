@@ -1,15 +1,34 @@
+require("dotenv").config();
+const jwt = require("jsonwebtoken");
 const express=require("express");
 const mongoose=require("mongoose");
 const Transaction=require("./models/Transaction.js");
 const bcrypt=require("bcrypt");
 const User=require("./models/User.js");
+const authenticateToken=require("./middleware/authMiddleware.js");
 const app=express();
 const port=5000;
+
+const secretRegex = /^[a-fA-F0-9]{64}$/;
+if(!secretRegex.test(process.env.JWT_SECRET) || process.env.JWT_EXPIRES_IN!=="1h"){
+    console.error("Invalid JWT configuration");
+    process.exit(1);
+}
+
+function generateToken(userId) {
+    const payload={
+        sub:userId.toString()
+    };
+    const token= jwt.sign(payload,process.env.JWT_SECRET,{
+        algorithm: "HS256",
+        expiresIn: process.env.JWT_EXPIRES_IN});
+    return token;
+}
 
 app.use(express.static("public"));
 app.use(express.json());
 
-async function connectDB() {
+async function connectDB(){
     try {
         await mongoose.connect("mongodb://127.0.0.1:27017/spendwise");
         console.log("Database Connected Succesfully");
@@ -363,9 +382,11 @@ app.post("/api/auth/login",async(req,res)=>{
                 message:"Invalid Email or Password"
             })
         }
+        const token=generateToken(user._id);
         return res.status(200).json({
             success:true,
             message:"Login Successfull",
+            token,
             data:{
                 id:user._id,
                 name:user.name,
@@ -374,13 +395,40 @@ app.post("/api/auth/login",async(req,res)=>{
         });
     }
     catch(error){
-        console.log("Login failed :",error.name, error.code);
+        console.error("Login failed :",error.name, error.code);
         return res.status(500).json({
             success:false,
             message:"Login Failed"
         });
     }
+});
 
+app.get("/api/auth/me", authenticateToken, async (req, res) => {
+    try{
+        const userId=req.user.id;
+        const user= await User.findById(userId);
+        if(!user){
+            return res.status(401).json({
+                success:false,
+                message:"User no longer exists"
+            });
+        }
+        return res.status(200).json({
+            success:true,
+            data:{
+                id:user._id,
+                name:user.name,
+                email:user.email
+            }
+        });
+    }
+    catch(error){
+        console.error("Profile retrieval failed:", error.name, error.code);
+        return res.status(500).json({
+            success:false,
+            message:"Profile retrieval failed"
+        });
+    }
 });
 
 connectDB();
