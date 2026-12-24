@@ -120,7 +120,7 @@ function validateTransaction(transaction){
     };
 }
 
-app.post("/api/transactions",async(req,res)=>{
+app.post("/api/transactions", authenticateToken, async(req,res)=>{
     const transaction=req.body;
     const validation = validateTransaction(transaction);
     if(!validation.success){
@@ -131,7 +131,7 @@ app.post("/api/transactions",async(req,res)=>{
     };
     
     try{
-        const savedTransaction = await Transaction.create(validation.data);
+        const savedTransaction = await Transaction.create({...validation.data,userId: req.user.id});
         
         res.status(201).json({
             success:true,
@@ -148,9 +148,9 @@ app.post("/api/transactions",async(req,res)=>{
     }
     
 });
-app.get("/api/transactions",async(req,res)=>{
+app.get("/api/transactions", authenticateToken ,async(req,res)=>{
     try{
-        const transactions= await Transaction.find().sort({date:-1});
+        const transactions= await Transaction.find({ userId: req.user.id }).sort({date:-1});
         return res.status(200).json({
             success:true,
             message:"Transactions fetched successfully",
@@ -167,7 +167,7 @@ app.get("/api/transactions",async(req,res)=>{
     
 });
 
-app.delete("/api/transactions/:id",async (req,res)=>{
+app.delete("/api/transactions/:id", authenticateToken,async (req,res)=>{
     const id=req.params.id;
     if(!mongoose.isObjectIdOrHexString(id)){
         return res.status(400).json({
@@ -176,7 +176,7 @@ app.delete("/api/transactions/:id",async (req,res)=>{
         });
     }
     try{
-        const deletedTransaction=await Transaction.findByIdAndDelete(id);
+        const deletedTransaction=await  Transaction.findOneAndDelete({_id: id,userId: req.user.id});
         if(!deletedTransaction){
             res.status(404).json({
                 success:false,
@@ -184,7 +184,6 @@ app.delete("/api/transactions/:id",async (req,res)=>{
             });
             return;
         }
-        console.log(deletedTransaction);
         res.status(200).json({
             success:true,
             message:"Transaction deleted successfully",
@@ -202,7 +201,7 @@ app.delete("/api/transactions/:id",async (req,res)=>{
 
 });
 
-app.put("/api/transactions/:id",async(req,res)=>{
+app.put("/api/transactions/:id", authenticateToken ,async(req,res)=>{
     const id=req.params.id;
     const transaction=req.body;
     if(!mongoose.isObjectIdOrHexString(id)){
@@ -219,7 +218,7 @@ app.put("/api/transactions/:id",async(req,res)=>{
         })
     };
     try{
-        const updatedTransaction=await Transaction.findByIdAndUpdate(id,validation.data,{ new: true, runValidators: true });
+        const updatedTransaction=await Transaction.findOneAndUpdate({_id:id,userId: req.user.id},validation.data,{ new: true, runValidators: true });
         if(!updatedTransaction){
             return res.status(404).json({
                 success:false,

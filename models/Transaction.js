@@ -1,6 +1,11 @@
 const mongoose=require("mongoose");
 
 const transactionSchema=new mongoose.Schema({
+    userId:{
+        type:mongoose.Schema.Types.ObjectId,
+        ref:"User",
+        required:true
+    },
     title:{
         type:String,
         required:true,
@@ -40,6 +45,10 @@ const transactionSchema=new mongoose.Schema({
     }
 },{
     timestamps:true
+});
+transactionSchema.index({
+    userId: 1,
+    date: -1
 });
 
 
