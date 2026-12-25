@@ -6,12 +6,31 @@ const Transaction=require("./models/Transaction.js");
 const bcrypt=require("bcrypt");
 const User=require("./models/User.js");
 const authenticateToken=require("./middleware/authMiddleware.js");
+const csrfProtection=require("./middleware/csrfProtection.js");
+const cookieParser = require("cookie-parser");
 const app=express();
 const port=5000;
 
 const secretRegex = /^[a-fA-F0-9]{64}$/;
 if(!secretRegex.test(process.env.JWT_SECRET) || process.env.JWT_EXPIRES_IN!=="1h"){
     console.error("Invalid JWT configuration");
+    process.exit(1);
+}
+
+try{
+    const url = new URL(process.env.CLIENT_ORIGIN);
+    if(url.protocol !== "http:" && url.protocol !== "https:"){
+        throw new Error("Invalid protocol");
+    }
+    if(url.origin!==process.env.CLIENT_ORIGIN){
+        throw new Error("Invalid CLIENT_ORIGIN");
+    }
+    if(process.env.NODE_ENV==="production" && url.protocol!=="https:"){
+        throw new Error("Insecure Protocol");
+    }
+}
+catch(error){
+    console.error("Invalid CLIENT_ORIGIN configuration");
     process.exit(1);
 }
 
@@ -26,7 +45,9 @@ function generateToken(userId) {
 }
 
 app.use(express.static("public"));
+app.use(csrfProtection);
 app.use(express.json());
+app.use(cookieParser());
 
 async function connectDB(){
     try {
@@ -382,10 +403,16 @@ app.post("/api/auth/login",async(req,res)=>{
             })
         }
         const token=generateToken(user._id);
+        res.cookie("token",token,{
+            httpOnly:true,
+            secure:process.env.NODE_ENV === "production",
+            sameSite:"strict",
+            maxAge:3600*1000,
+            path:"/"
+        });
         return res.status(200).json({
             success:true,
-            message:"Login Successfull",
-            token,
+            message:"Login Successful",
             data:{
                 id:user._id,
                 name:user.name,
@@ -400,6 +427,19 @@ app.post("/api/auth/login",async(req,res)=>{
             message:"Login Failed"
         });
     }
+});
+
+app.post("/api/auth/logout",(req,res)=>{
+    res.clearCookie("token",{
+        httpOnly:true,
+        secure:process.env.NODE_ENV === "production",
+        sameSite:"strict",
+        path:"/"
+    });
+    return res.status(200).json({
+        success:true,
+        message:"Logout successful"
+    });
 });
 
 app.get("/api/auth/me", authenticateToken, async (req, res) => {

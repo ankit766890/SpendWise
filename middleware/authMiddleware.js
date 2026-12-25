@@ -2,19 +2,11 @@ const jwt=require("jsonwebtoken");
 const mongoose = require("mongoose");
 
 function authenticateToken(req, res, next) {
-    const authHeader = req.get("Authorization");
-    if(!authHeader){
+    const token=req.cookies?.token;
+    if(!token || typeof token!=="string"){
         return res.status(401).json({
             success:false,
-            message:"Authentication token required"
-        })
-    }
-    const parts = authHeader.trim().split(/\s+/);
-    const [scheme ,token] = parts;
-    if(scheme.toLowerCase() !== "bearer" || !token || parts.length!==2){
-        return res.status(401).json({
-            success: false,
-            message: "Invalid authorization header"
+            message:"Invalid authorization token"
         });
     }
     try{
