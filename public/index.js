@@ -1,5 +1,9 @@
 const form=document.getElementById("transaction-form");
 let editingId=null;
+const dashboardContent = document.getElementById("dashboardContent");
+const welcomeMessage = document.getElementById("welcomeMessage");
+const logoutBtn = document.getElementById("logoutBtn");
+const authMessage = document.getElementById("authMessage");
 form.addEventListener("submit",async(event)=>{
     event.preventDefault();
     const title=document.getElementById("title").value;
@@ -23,15 +27,15 @@ form.addEventListener("submit",async(event)=>{
         method="PUT";
     }
     try{   
-        const response= await fetch(url,{
+        const response= await authenticatedFetch(url,{
             method:method,
             headers: {
             "Content-Type": "application/json"
         },
             body: JSON.stringify(transaction)
         });
+        if(!response) return;
         const data= await response.json();
-        console.log(data);
         if(response.ok && data.success) {
             resetForm();
             await loadTransactions();
@@ -48,14 +52,14 @@ form.addEventListener("submit",async(event)=>{
 
 async function loadTransactions(){
     try{
-        const response=await fetch("/api/transactions");
+        const response=await authenticatedFetch("/api/transactions");
+        if(!response) return;
         const result=await response.json();
         if(!response.ok || !result.success){
             alert(result.message);
             return;
         }
         const transactions=result.data;
-        console.log(transactions);
 
         const tableBody=document.getElementById("transaction-list");
         tableBody.textContent="";
@@ -114,11 +118,11 @@ cancelBtn.addEventListener("click",()=>{
 
 async function deleteTransaction(id) {
     try{
-        const response=await fetch(`/api/transactions/${id}`,{
+        const response=await authenticatedFetch(`/api/transactions/${id}`,{
             method:"DELETE"
         });
+        if(!response) return;
         const data=await response.json();
-        console.log(data);
         if(response.ok && data.success){
             if(editingId===id) resetForm();
             await loadTransactions();
@@ -141,7 +145,6 @@ function editTransaction(transaction){
     document.getElementById("category").value = transaction.category;
     document.getElementById("date").value = new Date(transaction.date).toISOString().split("T")[0];
     document.getElementById("description").value = transaction.description;
-    console.log(editingId);
     const cancelBtn=document.getElementById("cancel-btn");
     cancelBtn.hidden=false;
 }
@@ -153,4 +156,72 @@ function resetForm(){
     const cancelBtn=document.getElementById("cancel-btn");
     cancelBtn.hidden=true;
 }
-loadTransactions();
+async function checkAuthentication(){
+    authMessage.textContent="Checking Authentication...";
+    try{
+        const response=await fetch("/api/auth/me");
+        if(response.status===401){
+            window.location.replace("/login.html");
+            return null;
+        }
+        const data=await response.json();
+        if(!response.ok || !data.success){
+            authMessage.textContent = data.message || "Authentication failed";
+            return null;
+        }
+        authMessage.textContent="";
+        return data.data;
+    }
+    catch(error){
+        authMessage.textContent="Something went wrong, Please try again";
+        return null;
+    }
+}
+
+async function initializeDashboard() {
+    const user = await checkAuthentication();
+    if(user===null){
+        return;
+    }
+    welcomeMessage.textContent=`Hello ${user.name}`;
+    dashboardContent.hidden = false;
+    await loadTransactions();
+}
+
+logoutBtn.addEventListener("click", async () => {
+    if(logoutBtn.disabled) return;
+    authMessage.textContent="";
+    logoutBtn.disabled=true;
+    logoutBtn.textContent="Logging out...";
+    try{
+        const response= await fetch("/api/auth/logout",{
+            method:"POST"
+        });
+        const data= await response.json();
+        if(!response.ok || !data.success){
+            authMessage.textContent="Failed to logout, please try again...";
+            return;
+        }
+        dashboardContent.hidden=true;
+        window.location.replace("/login.html");
+    }
+    catch(error){
+        authMessage.textContent="Something went wrong. Please try again";
+    }
+    finally{
+        logoutBtn.disabled=false;
+        logoutBtn.textContent="Logout";
+    }
+});
+
+async function authenticatedFetch(url, options = {}) {
+    const response=await fetch (url,options);
+    if( response.status===401){
+        dashboardContent.hidden=true;
+        window.location.replace("/login.html");
+        return null;
+    }
+    return response;
+}
+
+initializeDashboard();

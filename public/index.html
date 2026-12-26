@@ -7,7 +7,9 @@
     <script src="index.js" defer></script>
 </head>
 <body>
-    <h1>Welcome to Spendwise...!!</h1>
+    <h1>Welcome to SpendWise!</h1>
+    <div id="dashboardContent" hidden>
+    <h2 id="welcomeMessage"></h2>
     <form id="transaction-form">
         <label for="title">Transaction title:</label>
         <input type="text" id="title" required>
@@ -57,5 +59,9 @@
         
         <tbody id="transaction-list"></tbody>
     </table>
+    <button id="logoutBtn" type="button">Logout</button>
+</div>
+<p id="authMessage" role="status"></p>
+
 </body>
 </html>

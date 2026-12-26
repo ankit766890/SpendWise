@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <script src="login.js" defer></script>
+</head>
+<body>
+    <h1>Welcome back to SpendWise</h1>
+    <form id="loginForm" method="post">
+        <label for="email" >Email:</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password:</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="loginBtn" type="submit">Login</button>
+    </form>
+    <p id="message" role="status"></p>
+    <p>Don't have an account? <a href="register.html">Register</a></p>
+</body>
+</html>
