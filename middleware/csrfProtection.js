@@ -5,7 +5,7 @@ function csrfProtection(req,res,next){
     if(safeMethods.includes(mthd)){
         return next();
     }
-    if(!header || header!==process.env.CLIENT_ORIGIN){
+    if(!header || header!=process.env.CLIENT_ORIGIN){
         return res.status(403).json({
             success:false,
             message:"Invalid request origin"

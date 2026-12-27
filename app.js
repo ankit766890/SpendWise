@@ -470,4 +470,89 @@ app.get("/api/auth/me", authenticateToken, async (req, res) => {
     }
 });
 
+app.get("/api/analytics/summary",authenticateToken, async(req,res)=>{
+    try{
+        const userId=new mongoose.Types.ObjectId(req.user.id);
+        const result= await Transaction.aggregate([
+            {
+                $match: {userId}
+            },
+            {
+                $group:{
+                    _id:null,
+                    totalIncome:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","income"]},
+                                "$amount",
+                                0
+                            ]
+                        }
+                    },
+                    incomeCount:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","income"]},
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    totalExpense:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","expense"]},
+                                "$amount",
+                                0
+                            ]
+                        }
+                    },
+                    expenseCount:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","expense"]},
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    transactionCount:{
+                        $sum:1
+                    }
+                }
+            },
+            {
+                $project:{
+                    _id:0,
+                    totalIncome:1,
+                    totalExpense:1,
+                    incomeCount:1,
+                    expenseCount:1,
+                    transactionCount:1,
+                    balance:{$subtract:["$totalIncome","$totalExpense"]}
+                }
+            }
+        ]);
+        const summary=result[0] ?? {
+            totalIncome:0,
+            totalExpense:0,
+            incomeCount:0,
+            expenseCount:0,
+            transactionCount:0,
+            balance:0
+        };
+        return res.status(200).json({
+            success:true,
+            data:summary
+        });
+    }
+    catch(error){
+        console.error("Analytics summary failed:", error.name);
+        return res.status(500).json({
+            success:false,
+            message:"Something went wrong"
+        });
+    }
+});
+
 connectDB();
