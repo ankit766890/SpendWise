@@ -555,4 +555,122 @@ app.get("/api/analytics/summary",authenticateToken, async(req,res)=>{
     }
 });
 
+app.get("/api/analytics/categories",authenticateToken, async(req,res)=>{
+    try{
+        const userId= new mongoose.Types.ObjectId(req.user.id);
+        const result= await Transaction.aggregate([
+            {
+                $match:{
+                    userId,
+                    type:"expense"
+                }
+            },
+            {
+                $group:{
+                    _id: "$category",
+                    totalExpense:{
+                        $sum:"$amount"
+                    },
+                    transactionCount:{
+                        $sum:1
+                    }
+                }
+            },
+            {
+                $sort:{
+                    totalExpense:-1,
+                    _id:1
+                }
+            },
+            {
+                $project:{
+                    _id: 0,
+                    category: "$_id",
+                    totalExpense: 1,
+                    transactionCount: 1
+                }
+            }
+        ]);
+        return res.status(200).json({
+            success:true,
+            data:result
+        });
+    }
+    catch(error){
+        console.error("Category summary failed:", error.name);
+        return res.status(500).json({
+            success:false,
+            message:"Something went wrong"
+        });
+    }
+});
+
+app.get("/api/analytics/monthly",authenticateToken,async (req,res)=>{
+    try{
+        const userId= new mongoose.Types.ObjectId(req.user.id);
+        const result= await Transaction.aggregate([
+            {
+                $match:{
+                    userId
+                }
+            },
+            {
+                $group:{
+                    _id:{
+                        $dateToString:{
+                        format:"%Y-%m",
+                        date:"$date",
+                        timezone:"UTC"
+                        }
+                    },
+                    totalIncome:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","income"]},
+                                "$amount",
+                                0
+                            ]
+                        }
+                    },
+                    totalExpense:{
+                        $sum:{
+                            $cond:[
+                                {$eq:["$type","expense"]},
+                                "$amount",
+                                0
+                            ]
+                        }
+                    }
+
+                }
+            },
+            {
+                $sort:{
+                    _id:1
+                }
+            },
+            {
+                $project:{
+                    _id:0,
+                    month:"$_id",
+                    totalIncome:1,
+                    totalExpense:1,
+                    balance:{$subtract:["$totalIncome","$totalExpense"]}
+                }
+            }
+        ]);
+        return res.status(200).json({
+            success:true,
+            data:result
+        });
+    }
+    catch(error){
+        console.error("Monthly summary failed:",error.name);
+        return res.status(500).json({
+            success:false,
+            message:"Something went wrong"
+        });
+    }
+});
+
 connectDB();
