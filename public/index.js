@@ -4,6 +4,16 @@ const dashboardContent = document.getElementById("dashboardContent");
 const welcomeMessage = document.getElementById("welcomeMessage");
 const logoutBtn = document.getElementById("logoutBtn");
 const authMessage = document.getElementById("authMessage");
+const totalIncomeElement = document.getElementById("totalIncome");
+const totalExpenseElement = document.getElementById("totalExpense");
+const balanceElement = document.getElementById("balance");
+const incomeCountElement = document.getElementById("incomeCount");
+const expenseCountElement = document.getElementById("expenseCount");
+const transactionCountElement = document.getElementById("transactionCount");
+const summaryMessage = document.getElementById("summaryMessage");
+const categoryChartCanvas = document.getElementById("categoryChart");
+const categoryChartMessage = document.getElementById("categoryChartMessage");
+
 form.addEventListener("submit",async(event)=>{
     event.preventDefault();
     const title=document.getElementById("title").value;
@@ -186,6 +196,8 @@ async function initializeDashboard() {
     welcomeMessage.textContent=`Hello ${user.name}`;
     dashboardContent.hidden = false;
     await loadTransactions();
+    await loadFinancialSummary();
+    await loadCategoryChart();
 }
 
 logoutBtn.addEventListener("click", async () => {
@@ -222,6 +234,109 @@ async function authenticatedFetch(url, options = {}) {
         return null;
     }
     return response;
+}
+
+const currencyFormatter= new Intl.NumberFormat("en-IN",{
+    style:"currency",
+    currency:"INR"
+});
+
+function formatCurrency(amountInPaise) {
+    const rupees=amountInPaise/100;
+    const formatted=currencyFormatter.format(rupees);
+    return formatted;
+}
+
+async function loadFinancialSummary() {
+    summaryMessage.textContent="Loading financial summary...";
+    try {
+        const response= await authenticatedFetch("/api/analytics/summary");
+        if(!response) return;
+        const result= await response.json();
+        if(!response.ok || !result.success){
+            summaryMessage.textContent="Failed to load summary";
+            return;
+        }
+        const summary = result.data;
+        totalIncomeElement.textContent = formatCurrency(summary.totalIncome);
+        totalExpenseElement.textContent = formatCurrency(summary.totalExpense);
+        balanceElement.textContent = formatCurrency(summary.balance);
+        transactionCountElement.textContent = summary.transactionCount;
+        incomeCountElement.textContent = summary.incomeCount;
+        expenseCountElement.textContent = summary.expenseCount;
+        summaryMessage.textContent="";
+    } 
+    catch (error) {
+        summaryMessage.textContent="Something went wrong, please try again...";
+        return;
+    }
+}
+
+let categoryChartInstance = null;
+const categoryColors = {
+    education: "#6366f1",
+    food: "#14b8a6",
+    bills: "#f59e0b",
+    travel: "#ec4899",
+    shopping: "#3b82f6",
+    salary: "#22c55e",
+    others: "#8b5cf6"
+};
+async function loadCategoryChart() {
+    categoryChartMessage.textContent="Loading expense distribution...";
+    try{
+        const response= await authenticatedFetch("/api/analytics/categories");
+        if(!response) return;
+
+        const result= await response.json();
+        if(!response.ok || !result.success){
+            categoryChartMessage.textContent="Failed to load";
+            return;
+        }
+        const expenseData = result.data;
+        if (categoryChartInstance) {
+            categoryChartInstance.destroy();
+            categoryChartInstance = null;
+        }
+        if(expenseData.length===0){
+            categoryChartMessage.textContent="No expense data available";
+            return;
+        }
+        const categories=expenseData.map(item=>item.category);
+        const amounts=expenseData.map(item=>item.totalExpense/100);
+        const colors=categories.map(category=>categoryColors[category] ?? "#9ca3af")
+        categoryChartInstance = new Chart(categoryChartCanvas, {
+            type: "doughnut",
+            data: {
+                labels:categories,
+                datasets: [
+                    {
+                        label: "Expenses",
+                        data:amounts,
+                        backgroundColor: colors
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return currencyFormatter.format(context.raw);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        categoryChartMessage.textContent="";
+    }
+    catch(error){
+        categoryChartMessage.textContent="Something went wrong, please try again";
+        return;
+    }
+
 }
 
 initializeDashboard();

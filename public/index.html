@@ -4,12 +4,57 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpendWise</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
     <script src="index.js" defer></script>
 </head>
 <body>
     <h1>Welcome to SpendWise!</h1>
     <div id="dashboardContent" hidden>
     <h2 id="welcomeMessage"></h2>
+
+    <section id="financialSummary">
+        <h2>Financial Overview</h2>
+        <div class="summary-cards">
+            <div class="summary-card">
+                <h3>Total Income</h3>
+                <p id="totalIncome">--</p>
+            </div>
+            <div class="summary-card">
+                <h3>Total Expenses</h3>
+                <p id="totalExpense">--</p>
+            </div>
+            <div class="summary-card">
+                <h3>Net Balance</h3>
+                <p id="balance">--</p>
+            </div>
+            <div class="summary-card">
+                <h3>Total Transactions</h3>
+                <p id="transactionCount">--</p>
+            </div>
+            <div class="summary-card">
+                <h3>Income Transactions</h3>
+                <p id="incomeCount">--</p>
+            </div>
+            <div class="summary-card">
+                <h3>Expense Transactions</h3>
+                <p id="expenseCount">--</p>
+            </div>
+        </div>
+        <p id="summaryMessage" role="status"></p>
+    </section>
+
+    <section id="financialCharts">
+        <h2>Financial Analytics</h2>
+        <div class="chart-card">
+            <h3>Expense Distribution</h3>
+            <div class="chart-container">
+                <canvas id="categoryChart" role="img" aria-label="Category-wise expense distribution"></canvas>
+            </div>
+            <p id="categoryChartMessage" role="status"></p>
+
+        </div>
+    </section>
+
     <form id="transaction-form">
         <label for="title">Transaction title:</label>
         <input type="text" id="title" required>
